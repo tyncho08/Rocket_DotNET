@@ -16,6 +16,8 @@ frontend/*.log
 # Backend build artifacts
 backend/*/bin/
 backend/*/obj/
+DotNET-LendPro/*/bin/
+DotNET-LendPro/*/obj/
 *.dll
 *.pdb
 *.exe
