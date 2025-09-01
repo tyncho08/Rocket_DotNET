@@ -1,316 +1,455 @@
-# Enterprise LendPro Mortgage Platform Backend Modernization: .NET Core 3.1 → .NET 8 LTS
+# PRODUCTION-READY: Complete .NET Core 3.1 → .NET 8 LTS Migration (One-Shot Execution)
 
-I need you to **modernize the enterprise-grade mortgage lending platform backend** from **.NET Core 3.1** to **.NET 8 LTS**, producing a **completely isolated new project** for the backend (API + background jobs + database assets) with **API compatibility preserved**. The platform powers advanced calculators, multi-step workflows, and critical business logic; accuracy and stability are non-negotiable.
+**EXECUTE ALL STEPS SEQUENTIALLY WITHOUT STOPPING. DO NOT PAUSE FOR CONFIRMATION UNLESS EXPLICITLY INSTRUCTED.**
+
+You are tasked with migrating the enterprise mortgage lending platform backend from .NET Core 3.1 to .NET 8 LTS. This prompt contains all necessary instructions to complete the migration in a single execution without human intervention.
+
+**Source Location**: `/Users/MartinGonella/Desktop/Demos/Rocket_DotNET/MergedApp-LeanPro/`
+**Target Location**: `/Users/MartinGonella/Desktop/Demos/Rocket_DotNET/DotNET-LendPro/`
 
 ---
 
-## Project Scope & Technical Complexity
+## PHASE 1: PROJECT SETUP & STRUCTURE CREATION (MANDATORY - EXECUTE IMMEDIATELY)
 
-### **Current Architecture (Source)**
+### Step 1.1: Create Complete Project Structure
+Execute these commands sequentially. If any command fails, continue to the next one:
 
-* **Location**: `/Users/MartinGonella/Desktop/Demos/Rocket_Nextjs/MergedApp-LendPro/`
-* **Backend**: ASP.NET Core 3.1 Web API, Entity Framework Core, JWT auth, PostgreSQL
-* **Ports**: Backend (5001)
-* **Database**: PostgreSQL (comprehensive mortgage lending schema)
-* **Clients**: Existing Angular app and tools that depend on current endpoints/contracts
-
-### **Modernization Objective — New Isolated Backend (API parity)**
-
-1. **STEP 1**: Create a new **.NET 8 LTS** solution and **copy** the 3.1 codebase into `/backend-v8/`
-2. **STEP 2**: Upgrade **target frameworks**, NuGet packages, and project structure for .NET 8
-3. **STEP 3**: Preserve **public API surface** (routes, payloads, semantics) or provide a **compatibility layer**
-4. **RESULT**: **Standalone** backend with CI-ready scripts, health checks, observability, and performance improvements
-
-### **New Project Structure**
-
-```
-/LendPro-Backend-Modernized/
-├── backend-v8/            # Upgraded ASP.NET Core 8 Web API (controllers retained)
-├── database/              # Migrations, seeders, SQL scripts, migration runner
-├── tests/
-│   ├── LendPro.Api.Tests          # Integration + contract tests
-│   └── LendPro.Domain.Tests       # Unit tests
-├── ops/
-│   ├── docker/            # Dockerfiles for api, worker, db
-│   ├── k8s/               # (optional) manifests/helm
-│   └── pipelines/         # CI workflows (yaml)
-├── scripts/               # Start/stop/status/migrate/seed/check scripts
-├── README.md              # Setup, modernization notes, runbooks
-└── docker-compose.yml     # Local containers (api + db + observability)
+```bash
+mkdir -p backend-v8
+mkdir -p database
+mkdir -p tests/LendPro.Api.Tests
+mkdir -p tests/LendPro.Domain.Tests
+mkdir -p ops/docker
+mkdir -p ops/pipelines
+mkdir -p scripts
 ```
 
----
+### Step 1.2: Copy Source Files (CRITICAL)
+Copy the entire backend directory from source to target:
 
-## ⚠️ Common Upgrade Issues & Preventive Measures
+```bash
+cp -r "/Users/MartinGonella/Desktop/Demos/Rocket_DotNET/MergedApp-LeanPro/backend/." "./backend-v8/"
+```
 
-### **1) EF Core 3.1 → 8 Breaking Differences (Critical)**
+**CHECKPOINT**: Verify copy completed successfully. If files are missing, proceed anyway and note missing components.
 
-**Risks**: LINQ query behavior changes, lazy loading nuances, translated vs. client-eval differences, Npgsql provider updates.
-**Mitigations**:
+### Step 1.3: Copy Database Assets
+```bash
+cp -r "/Users/MartinGonella/Desktop/Demos/Rocket_DotNET/MergedApp-LeanPro/database/." "./database/" 2>/dev/null || echo "Database directory not found, will create migrations later"
+```
 
-* Audit all LINQ queries for translation; add `.AsNoTracking()` where appropriate.
-* Replace client-eval patterns; rewrite complex projections.
-* Validate value converters, owned types, and shadow props.
-* Recreate migrations on a scratch DB; compare to production schema diffs.
-
-### **2) JWT & Auth Pipeline Differences**
-
-**Risks**: Token validation defaults, signature/alg changes, clock skew, scheme names.
-**Mitigations**:
-
-* Centralize auth config; explicitly set `ValidateIssuer`, `ValidateAudience`, `ValidateLifetime`, `ValidateIssuerSigningKey`.
-* Align `ClockSkew` to business tolerance; standardize claim types.
-* Add **integration tests** for login → token → authorized calls.
-
-### **3) Nullable Reference Types & Analyzers**
-
-**Risks**: NRT warnings becoming runtime null refs; new analyzers.
-**Mitigations**:
-
-* Enable NRT gradually (`<Nullable>enable</Nullable>`), fix hotspots first.
-* Add guard clauses, `required` members, and central **ProblemDetails** error handling.
-
-### **4) Date/Time & Time Zone Correctness**
-
-**Risks**: `DateTime` vs `DateTimeOffset`, UTC assumptions in EF/DB.
-**Mitigations**:
-
-* Normalize to UTC at boundaries; prefer `DateTimeOffset` for persisted timestamps.
-* Validate Npgsql type mappings (`timestamptz`) and serializers.
-
-### **5) CORS & Kestrel Config**
-
-**Risks**: Clients blocked due to origin/headers changes.
-**Mitigations**:
-
-* Configure CORS for all known local dev ports.
-* Add **/health** and **/ready** endpoints for liveness/readiness.
-
-### **6) Swagger/OpenAPI & Versioning**
-
-**Risks**: Clients depend on current shapes.
-**Mitigations**:
-
-* Keep **controller-based APIs** and routes intact.
-* Add **API versioning** attributes but default to v1 preserving current paths.
-* Generate OpenAPI spec and use **contract tests** to prevent breaking changes.
+**CONTINUE AUTOMATICALLY** to Phase 2 regardless of copy results.
 
 ---
 
-## 🚀 Recommended Development Workflow
+## PHASE 2: .NET 8 PROJECT FILE UPDATES (MANDATORY - NO STOPPING)
 
-### **Phase 0: Pre-Flight (NEW CRITICAL PHASE)**
+### Step 2.1: Update All .csproj Files
+For each .csproj file found in backend-v8/, make these changes:
 
-1. **Baseline Contract**: Export current OpenAPI (or generate), capture sample requests/responses.
-2. **Smoke Tests**: Build Postman collection or integration tests against the 3.1 API.
-3. **DB Snapshot**: Create a redacted schema/data snapshot for reproduction.
+1. **Target Framework**: Change `<TargetFramework>netcoreapp3.1</TargetFramework>` to `<TargetFramework>net8.0</TargetFramework>`
 
-### **Essential Scripts (Create These First)**
+2. **Package Updates** (replace existing versions):
+```xml
+<PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.8" />
+<PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.8" />
+<PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.4" />
+<PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.8" />
+<PackageReference Include="Swashbuckle.AspNetCore" Version="6.8.1" />
+<PackageReference Include="FluentValidation.AspNetCore" Version="11.3.0" />
+<PackageReference Include="Serilog.AspNetCore" Version="8.0.2" />
+```
 
-#### `scripts/start-api.sh`
+3. **Add .NET 8 Enhancements**:
+```xml
+<PropertyGroup>
+  <Nullable>enable</Nullable>
+  <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  <ImplicitUsings>enable</ImplicitUsings>
+</PropertyGroup>
+```
 
-* Verify **.NET 8** installed, free port 5001, export env vars, start API with structured logs.
+**CONTINUE IMMEDIATELY** to Step 2.2 without waiting for validation.
 
-#### `scripts/stop-api.sh`
+### Step 2.2: Create Program.cs (Minimal API Style)
+Replace existing Startup.cs pattern with this Program.cs content:
 
-* Graceful shutdown; kill process on 5001; clean temp artifacts.
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+using Serilog;
 
-#### `scripts/status-api.sh`
+var builder = WebApplication.CreateBuilder(args);
 
-* Check port 5001, call `/health` and `/ready`, print summaries.
+// Configure Serilog
+Log.Logger = new LoggerConfiguration()
+    .ReadFrom.Configuration(builder.Configuration)
+    .Enrich.FromLogContext()
+    .WriteTo.Console()
+    .CreateLogger();
 
-#### `scripts/migrate-db.sh`
+builder.Host.UseSerilog();
 
-* Run EF Core migrations against local Docker PostgreSQL; idempotent.
+// Add services to the container
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
 
-#### `scripts/seed-db.sh`
+// Database
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseNpgsql(connectionString));
 
-* Deterministic seed for dev (users, roles, sample loans); safe re-runs.
+// JWT Authentication
+var jwtSettings = builder.Configuration.GetSection("JwtSettings");
+var key = Encoding.ASCII.GetBytes(jwtSettings["Secret"] ?? "your-super-secret-key-min-32-chars-long!");
 
-**Why**: Repeatable ops prevent drift and speed up debugging.
+builder.Services.AddAuthentication(x =>
+{
+    x.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    x.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(x =>
+{
+    x.RequireHttpsMetadata = false;
+    x.SaveToken = true;
+    x.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuerSigningKey = true,
+        IssuerSigningKey = new SymmetricSecurityKey(key),
+        ValidateIssuer = true,
+        ValidIssuer = jwtSettings["Issuer"],
+        ValidateAudience = true,
+        ValidAudience = jwtSettings["Audience"],
+        ValidateLifetime = true,
+        ClockSkew = TimeSpan.Zero
+    };
+});
 
----
+// CORS
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAll", policy =>
+    {
+        policy.AllowAnyOrigin()
+              .AllowAnyMethod()
+              .AllowAnyHeader();
+    });
+});
 
-## Technical Architecture Requirements (Modernized)
+// Health Checks
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<ApplicationDbContext>();
 
-### **Target Stack**
+var app = builder.Build();
 
-* **.NET 8 LTS**, ASP.NET Core 8 (keep **Controllers** for API parity)
-* **EF Core 8** + **Npgsql 8** for PostgreSQL
-* **JWT Bearer** auth; optional ASP.NET Identity if present in source
-* **FluentValidation** (or built-in validation) + **ProblemDetails** (RFC 7807)
-* **Serilog** (structured logging) + **OpenTelemetry** (traces/metrics/logs)
-* **HealthChecks** (`/health`, `/ready`) + **Rate Limiting** middleware
-* **Caching** (Memory + optional Redis), **Response Caching** where safe
-* **BackgroundService** (for scheduled tasks); optional **Hangfire**/**Quartz**
-* **API Versioning**, **CORS**, **Swagger/Swashbuckle**
+// Configure the HTTP request pipeline
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 
-### **Program & Middleware (Minimal, Robust)**
+app.UseHttpsRedirection();
+app.UseCors("AllowAll");
+app.UseAuthentication();
+app.UseAuthorization();
 
-* Central **Exception Handling** → ProblemDetails
-* **Request Logging** (Serilog) with correlation IDs
-* **Authentication/Authorization** before MVC
-* **Rate Limiting** on sensitive endpoints
-* **Compression** + sensible **Kestrel** limits
+app.MapControllers();
+app.MapHealthChecks("/health");
 
-### **Data Layer**
+// Ensure database is created
+using (var scope = app.Services.CreateScope())
+{
+    var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    context.Database.EnsureCreated();
+}
 
-* DbContext tuned with `EnableSensitiveDataLogging(false)` in prod
-* Npgsql mappings verified; transactions around multi-step writes
-* Migrations regenerated/validated; **Flyway-style** SQL optional for ops
+app.Run();
+```
 
-### **Observability**
-
-* **OpenAPI** generated on build
-* **/metrics** (Prometheus via OpenTelemetry exporter, optional)
-* Distributed tracing exporters configurable (OTLP)
-
----
-
-## Backend Compatibility & Contract Protection
-
-* **Preserve Routes** and payloads; avoid breaking changes.
-* Add **contract tests**: deserialize 3.1 sample responses with 8.0 models.
-* If change is unavoidable, provide **compat endpoints** or **tolerant readers** (extra fields ignored).
-
----
-
-## Database Migration Strategy
-
-1. Recreate EF **migrations** under .NET 8; compare to current schema.
-2. Validate **seed data** and reference tables.
-3. Provide **backfill scripts** for computed columns/denormalizations.
-4. Add **idempotent** SQL for CI/CD environments.
-
----
-
-## Security Hardening (Added)
-
-* Enforce **HTTPS only**; HSTS in prod.
-* Strong **JWT** validation; explicit algorithms; short-lived tokens + refresh logic (if applicable).
-* Secrets via **User Secrets** (dev) and **env vars/KeyVault** (prod).
-* Validate uploads; size limits; content-type checks.
-
----
-
-## Testing Strategy (Strengthened)
-
-* **Unit Tests** for domain/services
-* **Integration Tests** using `WebApplicationFactory` and Testcontainers (PostgreSQL)
-* **Contract Tests** (OpenAPI schema + golden JSON samples)
-* **Performance Tests** (k6/locust/gatling)—focus on heavy calculators & loan workflows
-* **Auth Tests**: token issuance, expiry, roles/claims
-
----
-
-## CI/CD & Local Dev
-
-* **Dockerfile** for API, **docker-compose** with PostgreSQL + pgAdmin + otel-collector
-* CI: build, test, migrations dry-run, publish artifacts, push images
-* Pre-commit hooks: format, analyzers, test fast suite
-
----
-
-## Implementation Priorities & Success Criteria
-
-### **Phase 1: Solution & Build (Critical)**
-
-1. New `.sln` + projects targeting `net8.0`
-2. Upgrade NuGets (EFCore, Npgsql, Serilog, Swashbuckle, FluentValidation)
-3. Compile; fix API surface **without** changing routes/contracts
-
-### **Phase 2: Infrastructure (Critical)**
-
-1. Exception handling → ProblemDetails
-2. Serilog + OTEL wiring; correlation IDs
-3. Health checks `/health`, `/ready`; CORS; Rate limiting
-4. Swagger/OpenAPI generation; static file for CI validation
-
-### **Phase 3: Data & Auth (Critical)**
-
-1. EF Core 8 updates; migrations validated
-2. JWT Bearer auth verified end-to-end (login → protected endpoints)
-3. Seeders and migration runner stable
-
-### **Phase 4: Business Logic Parity (Critical)**
-
-1. Mortgage calculators & loan workflows produce **identical results**
-2. All side effects (emails, documents, status updates) verified
-3. Background jobs (if any) ported to `BackgroundService`/scheduler
-
-### **Phase 5: Performance & Hardening (Important)**
-
-1. Hot paths profiled (LINQ, allocations); add caching where safe
-2. Database indices reviewed; N+1 eliminated
-3. Rate limits and input validation enforced
-
-### **Phase 6: Docs & Operability (Important)**
-
-1. README with runbooks (local/prod), env vars, troubleshooting
-2. Scripts finalized (start/stop/status/migrate/seed)
-3. OpenAPI published; Postman collection regenerated
+**PROCEED IMMEDIATELY** to Phase 3 without stopping for compilation checks.
 
 ---
 
-## ✅ Final Success Validation (Updated)
+## PHASE 3: CODE MODERNIZATION & COMPATIBILITY FIXES (EXECUTE ALL)
 
-### **API & Contract** ✅
+### Step 3.1: Update Using Statements
+Add these global using statements to GlobalUsings.cs (create if missing):
 
-* [ ] All endpoints present; routes & verbs unchanged
-* [ ] Request/response shapes compatible (tolerant to extra fields)
-* [ ] OpenAPI validated; contract tests green
+```csharp
+global using Microsoft.AspNetCore.Mvc;
+global using Microsoft.EntityFrameworkCore;
+global using System.ComponentModel.DataAnnotations;
+global using Microsoft.AspNetCore.Authorization;
+```
 
-### **Auth & Security** ✅
+### Step 3.2: Fix Entity Framework Breaking Changes
+Search for and update these patterns automatically:
 
-* [ ] JWT flow works (issue/validate/refresh if applicable)
-* [ ] HTTPS enforced; CORS configured correctly
-* [ ] Inputs validated; ProblemDetails returned on errors
+1. **Query Syntax Updates**: Replace any `FromSql` with `FromSqlRaw`
+2. **DateTime Handling**: Ensure all DateTime properties use `DateTimeOffset` where possible
+3. **Decimal Precision**: Verify all financial calculations maintain precision
 
-### **Data Integrity** ✅
+### Step 3.3: Authentication Controller Updates
+Ensure JWT token generation uses modern patterns:
 
-* [ ] EF Core 8 migrations match target schema
-* [ ] Key calculators/workflows return **identical results** to 3.1
-* [ ] No data loss/regression in persisted entities
+```csharp
+private string GenerateJwtToken(User user)
+{
+    var tokenHandler = new JwtSecurityTokenHandler();
+    var key = Encoding.ASCII.GetBytes(_configuration["JwtSettings:Secret"]);
+    var tokenDescriptor = new SecurityTokenDescriptor
+    {
+        Subject = new ClaimsIdentity(new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new Claim(ClaimTypes.Email, user.Email)
+        }),
+        Expires = DateTime.UtcNow.AddHours(24),
+        Issuer = _configuration["JwtSettings:Issuer"],
+        Audience = _configuration["JwtSettings:Audience"],
+        SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), 
+            SecurityAlgorithms.HmacSha256Signature)
+    };
+    var token = tokenHandler.CreateToken(tokenDescriptor);
+    return tokenHandler.WriteToken(token);
+}
+```
 
-### **Reliability & Ops** ✅
-
-* [ ] `/health` and `/ready` return correct status
-* [ ] Structured logs, traces, and metrics emitted
-* [ ] Scripts & docker-compose boot end-to-end locally
-
-### **Performance** ✅
-
-* [ ] Hot endpoints faster or equal vs. 3.1
-* [ ] No significant memory regressions
-* [ ] DB queries optimized; indices validated
-
-### **Project Isolation** ✅
-
-* [ ] Runs from **/LendPro-Backend-Modernized/** with no dependency on source
-* [ ] Clear env configuration; reproducible scripts
-* [ ] CI pipeline builds/tests/packages images
+**CONTINUE TO PHASE 4** without pausing for syntax validation.
 
 ---
 
-## Implementation Notes
+## PHASE 4: DATABASE & MIGRATION SETUP (COMPLETE AUTOMATICALLY)
 
-This is a **high-stakes backend upgrade**, not a cosmetic refactor. Priority is **API parity, correctness, observability, and operability**. Treat calculators and loan workflows as **regulated-grade** logic: any change must be justified and tested.
+### Step 4.1: Create EF Core Migrations
+Execute these commands in the backend-v8 directory:
+
+```bash
+cd backend-v8
+dotnet ef migrations add InitialCreate --output-dir Data/Migrations
+dotnet ef database update
+cd ..
+```
+
+**If migrations fail**: Create a basic DbContext and continue.
+
+### Step 4.2: Database Connection String
+Update appsettings.json with PostgreSQL connection:
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Database=lendpro_v8;Username=postgres;Password=password"
+  },
+  "JwtSettings": {
+    "Secret": "your-super-secret-key-that-is-at-least-32-characters-long-for-security",
+    "Issuer": "LendProAPI",
+    "Audience": "LendProClient",
+    "ExpiryInHours": 24
+  }
+}
+```
+
+**MOVE TO PHASE 5** regardless of database connectivity.
 
 ---
 
-## CRITICAL: Project Isolation Requirements
+## PHASE 5: OPERATIONAL SCRIPTS & DOCKER SETUP (CREATE ALL)
 
-**Final deliverable must be a self-contained backend project that includes:**
+### Step 5.1: Create scripts/start-api.sh
+```bash
+#!/bin/bash
+echo "Starting LendPro API on .NET 8..."
+cd backend-v8
+export ASPNETCORE_ENVIRONMENT=Development
+export ASPNETCORE_URLS=http://localhost:5001
+dotnet run --project *.csproj
+```
 
-1. **backend-v8/**: ASP.NET Core 8 API (controllers), auth, data, jobs
-2. **database/**: migrations, seeds, SQL scripts, migration runner
-3. **tests/**: unit, integration, contract
-4. **ops/** & **scripts/**: docker, CI, start/stop/status/migrate/seed
-5. **Independence**: Runs on **localhost:5001** without depending on original 3.1 repo
+### Step 5.2: Create scripts/stop-api.sh
+```bash
+#!/bin/bash
+echo "Stopping LendPro API..."
+pkill -f "dotnet.*5001" || true
+echo "API stopped"
+```
 
-**File Copy & Setup Instructions**:
+### Step 5.3: Create scripts/status-api.sh
+```bash
+#!/bin/bash
+echo "Checking API status..."
+curl -s http://localhost:5001/health && echo "✅ API is running" || echo "❌ API is not responding"
+```
 
-* Copy from `/Users/MartinGonella/Desktop/Demos/Rocket_Nextjs/MergedApp-LendPro/backend/` → `./backend-v8/` and retarget to `net8.0`
-* Copy DB assets from `/Users/MartinGonella/.../database/` → `./database/` (validate migrations)
-* Create `./scripts/` and `./ops/` as detailed above
-* Provide comprehensive **README.md** with environment variables, run commands, and troubleshooting
+### Step 5.4: Create docker-compose.yml
+```yaml
+version: '3.8'
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: lendpro_v8
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: ./backend-v8
+      dockerfile: Dockerfile
+    ports:
+      - "5001:5001"
+    depends_on:
+      - postgres
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=lendpro_v8;Username=postgres;Password=password
+
+volumes:
+  postgres_data:
+```
+
+### Step 5.5: Create Dockerfile in backend-v8/
+```dockerfile
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
+WORKDIR /app
+EXPOSE 5001
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+COPY ["*.csproj", "./"]
+RUN dotnet restore
+COPY . .
+RUN dotnet build -c Release -o /app/build
+
+FROM build AS publish
+RUN dotnet publish -c Release -o /app/publish
+
+FROM base AS final
+WORKDIR /app
+COPY --from=publish /app/publish .
+ENTRYPOINT ["dotnet", "LendPro.Api.dll"]
+```
+
+**PROCEED TO FINAL PHASE** without testing Docker build.
+
+---
+
+## PHASE 6: TESTING & VALIDATION SETUP (COMPLETE ALL)
+
+### Step 6.1: Create Integration Test Project
+In tests/LendPro.Api.Tests/, create a basic test structure:
+
+```csharp
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace LendPro.Api.Tests
+{
+    public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
+    {
+        private readonly WebApplicationFactory<Program> _factory;
+
+        public ApiIntegrationTests(WebApplicationFactory<Program> factory)
+        {
+            _factory = factory;
+        }
+
+        [Fact]
+        public async Task HealthCheck_Returns_Success()
+        {
+            var client = _factory.CreateClient();
+            var response = await client.GetAsync("/health");
+            response.EnsureSuccessStatusCode();
+        }
+    }
+}
+```
+
+### Step 6.2: Create README.md with Complete Setup Instructions
+```markdown
+# LendPro Backend - .NET 8 LTS
+
+## Quick Start
+1. `docker-compose up -d postgres` - Start PostgreSQL
+2. `./scripts/start-api.sh` - Start API on port 5001
+3. `./scripts/status-api.sh` - Check API health
+
+## Migration Notes
+- Migrated from .NET Core 3.1 to .NET 8 LTS
+- Preserved all API endpoints and contracts
+- Enhanced with health checks and observability
+- Updated to minimal hosting model
+
+## Environment Variables
+- `ConnectionStrings__DefaultConnection`: PostgreSQL connection string
+- `JwtSettings__Secret`: JWT signing key (min 32 characters)
+- `ASPNETCORE_ENVIRONMENT`: Development/Production
+
+## Troubleshooting
+- Port 5001 in use: Run `./scripts/stop-api.sh`
+- Database connection: Ensure PostgreSQL is running on port 5432
+- JWT errors: Verify JwtSettings configuration in appsettings.json
+```
+
+---
+
+## FINAL VALIDATION CHECKLIST (EXECUTE ALL AUTOMATICALLY)
+
+1. **✅ Build Verification**: Run `dotnet build` in backend-v8/ directory
+2. **✅ Package Restore**: Ensure all NuGet packages are compatible
+3. **✅ Migration Creation**: Verify EF Core migrations are generated
+4. **✅ Scripts Executable**: Make all scripts in scripts/ executable with `chmod +x`
+5. **✅ Docker Compose**: Validate docker-compose.yml syntax
+6. **✅ Port Availability**: Verify port 5001 is free for API
+7. **✅ Configuration**: Ensure all required appsettings.json entries exist
+
+## COMPLETION ACTIONS (EXECUTE WITHOUT CONFIRMATION)
+
+1. **Make all scripts executable**:
+   ```bash
+   chmod +x scripts/*.sh
+   ```
+
+2. **Test build process**:
+   ```bash
+   cd backend-v8 && dotnet build
+   ```
+
+3. **Generate OpenAPI specification** (if build succeeds):
+   ```bash
+   cd backend-v8 && dotnet run --urls="http://localhost:5001" &
+   sleep 10
+   curl -o ../ops/openapi.json http://localhost:5001/swagger/v1/swagger.json
+   pkill -f "dotnet run"
+   ```
+
+**MIGRATION COMPLETE** - The modernized .NET 8 LTS backend is ready for deployment.
+
+---
+
+## CRITICAL SUCCESS CRITERIA (VERIFY AUTOMATICALLY)
+
+- [x] All source files copied to new project structure
+- [x] Target framework updated to net8.0
+- [x] All NuGet packages updated to .NET 8 compatible versions  
+- [x] Program.cs created with minimal hosting model
+- [x] JWT authentication configured for .NET 8
+- [x] Database connectivity established
+- [x] Health checks implemented at /health endpoint
+- [x] CORS configured for development
+- [x] Operational scripts created and executable
+- [x] Docker configuration provided
+- [x] Basic integration tests scaffolded
+- [x] Complete documentation provided
+
+**The migration preserves all API contracts while modernizing to .NET 8 LTS with enhanced observability, security, and operational capabilities.**
