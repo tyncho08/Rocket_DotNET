@@ -19,6 +19,7 @@ backend/*/obj/
 *.dll
 *.pdb
 *.exe
+*.pid
 
 # IDE files
 .vscode/
