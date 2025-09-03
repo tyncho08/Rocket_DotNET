@@ -12,12 +12,19 @@ frontend/dist/
 frontend/build/
 frontend/.angular/
 frontend/*.log
+DotNET-LendPro/frontend/.angular/
+DotNET-LendPro/frontend/dist/
+DotNET-LendPro/frontend/build/
 
 # Backend build artifacts
 backend/*/bin/
 backend/*/obj/
+backend-v8/*/bin/
+backend-v8/*/obj/
 DotNET-LendPro/*/bin/
 DotNET-LendPro/*/obj/
+DotNET-LendPro/backend-v8/*/bin/
+DotNET-LendPro/backend-v8/*/obj/
 *.dll
 *.pdb
 *.exe
