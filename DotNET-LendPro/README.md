@@ -23,7 +23,7 @@ DotNET-LendPro/
 ```
 
 **That's it!** This single script will:
-- 🧹 Clean up any processes on ports 4001 and 5001
+- 🧹 Clean up any processes on ports 4100 and 5004
 - 🔧 Build the .NET 8 backend automatically
 - 📦 Install frontend dependencies (if needed)
 - 🚀 Start both backend and frontend services
@@ -33,10 +33,10 @@ DotNET-LendPro/
 
 Once started, access these URLs:
 
-- **🎨 Frontend**: http://localhost:4001 (Angular application)
-- **🔗 Backend API**: http://localhost:5001 (REST API)
-- **📚 API Documentation**: http://localhost:5001/swagger (OpenAPI/Swagger)
-- **🏥 Health Check**: http://localhost:5001/health (System status)
+- **🎨 Frontend**: http://localhost:4100 (Angular application)
+- **🔗 Backend API**: http://localhost:5004 (REST API)
+- **📚 API Documentation**: http://localhost:5004/swagger (OpenAPI/Swagger)
+- **🏥 Health Check**: http://localhost:5004/health (System status)
 
 ## 🔑 Test Accounts
 
@@ -115,14 +115,14 @@ If you prefer manual setup instead of the script:
 cd backend-v8/MortgagePlatform.API
 dotnet restore
 dotnet build
-dotnet run --urls http://localhost:5001
+dotnet run --urls http://localhost:5004
 ```
 
 ### Frontend
 ```bash
 cd frontend
 npm install
-npm start  # Runs on http://localhost:4001
+npm start  # Runs on http://localhost:4100
 ```
 
 ## 📊 Architecture
@@ -144,11 +144,11 @@ npm start  # Runs on http://localhost:4001
 ### Manual Cleanup (if needed)
 ```bash
 # Kill processes manually
-lsof -ti:4001 | xargs kill -9  # Frontend
-lsof -ti:5001 | xargs kill -9  # Backend
+lsof -ti:4100 | xargs kill -9  # Frontend
+lsof -ti:5004 | xargs kill -9  # Backend
 
 # Or use built-in cleanup
-pkill -f "dotnet.*5001"
+pkill -f "dotnet.*5004"
 pkill -f "ng serve"
 ```
 

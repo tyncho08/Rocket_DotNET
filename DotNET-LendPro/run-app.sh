@@ -15,15 +15,15 @@ echo -e "${BLUE}===============================================${NC}"
 cleanup_ports() {
     echo -e "${CYAN}🧹 Cleaning up ports...${NC}"
     
-    # Kill processes on port 4200 and 4001 (Angular)
+    # Kill processes on port 4200 and 4100 (Angular)
     lsof -ti:4200 | xargs kill -9 2>/dev/null || true
-    lsof -ti:4001 | xargs kill -9 2>/dev/null || true
+    lsof -ti:4100 | xargs kill -9 2>/dev/null || true
     
-    # Kill processes on port 5001 (.NET API)  
-    lsof -ti:5001 | xargs kill -9 2>/dev/null || true
+    # Kill processes on port 5004 (.NET API)  
+    lsof -ti:5004 | xargs kill -9 2>/dev/null || true
     
     # Kill any remaining dotnet or ng serve processes
-    pkill -f "dotnet.*5001" 2>/dev/null || true
+    pkill -f "dotnet.*5004" 2>/dev/null || true
     pkill -f "ng serve" 2>/dev/null || true
     pkill -f "npm start" 2>/dev/null || true
     
@@ -87,13 +87,13 @@ start_backend() {
         # Start the API in background
         echo -e "${YELLOW}🌐 Starting backend API...${NC}"
         export ASPNETCORE_ENVIRONMENT=Development
-        export ASPNETCORE_URLS=http://localhost:5001
+        export ASPNETCORE_URLS=http://localhost:5004
         nohup dotnet run > ../../backend.log 2>&1 &
         BACKEND_PID=$!
         echo $BACKEND_PID > ../../.backend.pid
         
-        echo -e "${GREEN}🔗 Backend API starting on http://localhost:5001${NC}"
-        echo -e "${GREEN}📚 API Documentation will be available at http://localhost:5001/swagger${NC}"
+        echo -e "${GREEN}🔗 Backend API starting on http://localhost:5004${NC}"
+        echo -e "${GREEN}📚 API Documentation will be available at http://localhost:5004/swagger${NC}"
     else
         echo -e "${RED}❌ Backend build failed. Check backend.log for details${NC}"
         exit 1
@@ -133,7 +133,7 @@ wait_for_services() {
     # Wait for backend
     echo -e "${YELLOW}🔄 Waiting for backend API...${NC}"
     for i in {1..30}; do
-        if curl -s http://localhost:5001/health > /dev/null 2>&1; then
+        if curl -s http://localhost:5004/health > /dev/null 2>&1; then
             echo -e "${GREEN}✅ Backend API is ready!${NC}"
             break
         fi
@@ -147,7 +147,7 @@ wait_for_services() {
     # Wait for frontend
     echo -e "${YELLOW}🔄 Waiting for frontend...${NC}"
     for i in {1..45}; do
-        if curl -s http://localhost:4001 > /dev/null 2>&1; then
+        if curl -s http://localhost:4100 > /dev/null 2>&1; then
             echo -e "${GREEN}✅ Frontend is ready!${NC}"
             break
         fi
@@ -205,10 +205,10 @@ echo ""
 echo -e "${BLUE}🎉 LendPro Application Started Successfully!${NC}"
 echo -e "${BLUE}===========================================${NC}"
 echo ""
-echo -e "${GREEN}📊 Frontend:${NC} http://localhost:4001"
-echo -e "${GREEN}🔗 Backend API:${NC} http://localhost:5001"
-echo -e "${GREEN}📚 API Documentation:${NC} http://localhost:5001/swagger"
-echo -e "${GREEN}🏥 Health Check:${NC} http://localhost:5001/health"
+echo -e "${GREEN}📊 Frontend:${NC} http://localhost:4100"
+echo -e "${GREEN}🔗 Backend API:${NC} http://localhost:5004"
+echo -e "${GREEN}📚 API Documentation:${NC} http://localhost:5004/swagger"
+echo -e "${GREEN}🏥 Health Check:${NC} http://localhost:5004/health"
 echo ""
 echo -e "${BLUE}🔑 Test Accounts:${NC}"
 echo -e "Regular User: ${YELLOW}john.doe@email.com${NC} / ${YELLOW}user123${NC}"
